@@ -1,0 +1,8 @@
+{
+  "buildCommand": "node make-manifest.js",
+  "outputDirectory": ".",
+  "headers": [
+    { "source": "/config.json", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+    { "source": "/(.*)/manifest.json", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+  ]
+}
