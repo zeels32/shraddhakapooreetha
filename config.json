@@ -6,7 +6,7 @@
 
   "showCredit": true,
   "creditText": "Developed by Zeel",
-  "creditLink": "",
+  "creditLink": "https://github.com/zeels32",
   "creditPosition": "top-right",
 
   "gridColumns": 200,
