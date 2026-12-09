@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d0c0b">
 <title>Photomosaic Studio 3D</title>
 <meta name="claude:search" content="A 3D photomosaic viewer: thousands of small square photo tiles float at different depths in space, and from one exact viewing angle they line up into a single portrait. Drag to turn the cloud of photos, scroll to zoom into individual tiles, and snap to the perfect angle. Dark gallery look, an anamorphic or perspective illusion built from a picture made of pictures.">
 <style>
@@ -13,7 +14,7 @@
    LAYOUT: control rail left, infinite canvas right; stacks to sheet under 760px */
 :root{color-scheme:dark;--bg:#0d0c0b;--rail:#161413;--line:#2a2623;--ink:#efe8df;--mute:#a29a90;--acc:#d8a650;--acc2:#f0c77c}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
+html,body{height:100%;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden;display:grid;grid-template-columns:340px minmax(0,1fr)}
 button,select,input{font:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -162,14 +163,23 @@ body.nopanel,html.nopanel body{grid-template-columns:minmax(0,1fr)}body.nopanel 
 #modal h3{font:600 20px/1.2 Fraunces,serif;margin:0 0 6px}
 #modal p{margin:10px 0;color:var(--mute);font-size:14px}
 @media (max-width:760px){
-  body{grid-template-columns:1fr}
-  #rail{position:fixed;inset:auto 0 0 0;max-height:78vh;z-index:10;border-right:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;transform:translateY(105%);transition:transform .25s}
+  body{grid-template-columns:minmax(0,1fr);height:100vh;height:100dvh}
+  #stage{height:100vh;height:100dvh}
+  #rail{position:fixed;inset:auto 0 0 0;max-height:78vh;max-height:78dvh;z-index:20;border-right:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);padding:10px 18px calc(24px + env(safe-area-inset-bottom));box-shadow:0 -12px 40px rgba(0,0,0,.6);overscroll-behavior:contain;gap:16px}
   #rail.open{transform:none}
-  #stage{height:100vh}
-  #menuBtn{display:block;position:absolute;right:16px;top:12px;z-index:11;min-height:44px}
-  #credit{top:auto;bottom:16px;right:76px;left:auto;max-width:calc(100% - 200px)}
-  #hint{bottom:auto;top:62px;font-size:13px}
-  #mini{width:84px;height:105px}
+  #rail::before{content:'';display:block;flex:none;width:40px;height:4px;border-radius:4px;background:#4a433c;margin:0 auto}
+  #rail h1{font-size:24px}
+  #rail .row .btn{flex:1 1 auto}
+  input[type=range]{height:32px}
+  #menuBtn{display:block;position:absolute;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));z-index:21;min-height:44px;background:rgba(22,20,19,.9)}
+  #hud{left:max(12px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 6px);font-size:12px;max-width:calc(100% - 130px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  html.nopanel #hud,body.nopanel #hud{max-width:calc(100% - 24px)}
+  #hint{bottom:auto;top:calc(max(10px,env(safe-area-inset-top)) + 58px);font-size:12.5px;max-width:calc(100% - 24px);padding:7px 12px}
+  .ctl{flex-direction:row;left:50%;right:auto;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));gap:4px;padding:5px;background:rgba(13,12,11,.72);border:1px solid #2a2623;border-radius:14px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+  .ctl .sw{margin:0 0 0 4px}
+  #mini{width:64px;height:80px;left:12px;bottom:calc(78px + env(safe-area-inset-bottom))}
+  #credit,#credit.bl,#credit.br,#credit.tl{top:auto;left:50%;right:auto;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));font-size:12px;max-width:calc(100% - 170px)}
+  #modal .card{padding:14px}
 }
 </style>
 <main id="stage">
@@ -205,7 +215,9 @@ body.nopanel,html.nopanel body{grid-template-columns:minmax(0,1fr)}body.nopanel 
 <script>
 {
 const $=s=>document.querySelector(s);
-const S={cols:200,res:160,variety:3,spacing:2,tint:.6,mode:'source-over',fade:true,gap:.015,depth:.6,dstyle:'scatter',snap:true,startAligned:false};let tilesVer=0;let view=document.documentElement.dataset.view==='2d'?'2d':'3d';
+const S={cols:200,res:160,variety:3,spacing:2,tint:.6,mode:'source-over',fade:true,gap:.015,depth:.6,dstyle:'scatter',snap:true,startAligned:false};let tilesVer=0,lastPT='mouse';addEventListener('pointerdown',e=>{lastPT=e.pointerType},true);
+const LOWMEM=(matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<900)||(navigator.deviceMemory>0&&navigator.deviceMemory<=4);
+let view=document.documentElement.dataset.view==='2d'?'2d':'3d';
 const LO=24, COMP=16, MAXT=5000, GROUT='#0b0a09';
 let sources=[], tiles=[], atlas=null, target=null, M=null, demoTiles=true, busy=false;
 
@@ -243,6 +255,9 @@ async function serverDefaults(){
   try{const r=await fetch(DEF_DIR+'manifest.json',{cache:'no-cache'});if(r.ok){const j=await r.json();if(Array.isArray(j))names=j}}catch(e){}
   if(!names)try{const r=await fetch(DEF_DIR,{cache:'no-cache'});if(r.ok){const doc=new DOMParser().parseFromString(await r.text(),'text/html');
     names=[...doc.querySelectorAll('a[href]')].map(a=>a.getAttribute('href')).filter(h=>IMG_RE.test(h.split(/[?#]/)[0]))}}catch(e){}
+  const quiet=/(^|\.)claude(usercontent)?\.(ai|com)$/.test(location.hostname);
+  if(!quiet&&!out.target)cfgWarn(`Couldn't load the portrait “${DEF_MAIN}”. Check the file name — hosts like Vercel are case-sensitive (main.PNG ≠ main.png).`);
+  if(!quiet&&!(names&&names.length))setTimeout(()=>cfgWarn(`Couldn't read the “${DEF_DIR}” folder. Hosts like Vercel don't list folders — add ${DEF_DIR}manifest.json (run make-manifest.js), and check the folder name's capitalisation.`),400);
   out.files=[...new Set(names||[])].filter(n=>typeof n==='string'&&IMG_RE.test(n.split(/[?#]/)[0])).slice(0,MAXT).map(n=>{
     const url=/^(https?:|\/)/.test(n)?n:DEF_DIR+n.replace(/^\.\//,'');let name=n.split(/[?#]/)[0].split('/').pop();try{name=decodeURIComponent(name)}catch(e){}
     return {kind:'url',url,name}});
@@ -384,7 +399,7 @@ function render(){
   }
   let a=S.tint;if(S.fade){const f=Math.max(0,Math.min(1,(dev-COMP)/(110-COMP)));a*=1-.8*f}
   if(a>0){ctx.globalAlpha=a;ctx.globalCompositeOperation=S.mode;ctx.drawImage(target.c,V.x,V.y,mw,mh);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over'}
-  $('#hud').textContent=`${(s/fitS).toFixed(s/fitS<10?1:0)}× · tile ${Math.round(s)} px · ${(cols*rows).toLocaleString()} tiles`;
+  $('#hud').textContent=W<560?`${(s/fitS).toFixed(s/fitS<10?1:0)}× · tile ${Math.round(s)} px`:`${(s/fitS).toFixed(s/fitS<10?1:0)}× · tile ${Math.round(s)} px · ${(cols*rows).toLocaleString()} tiles`;
   drawMiniRect();
 }
 let miniBase=null;
@@ -408,7 +423,7 @@ cv.addEventListener('pointermove',e=>{const b=cv.getBoundingClientRect();
 const up=e=>{P.delete(e.pointerId);if(P.size<2)pinch=null;if(!P.size)cv.classList.remove('drag')};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{e.preventDefault();const b=cv.getBoundingClientRect();const dy=e.deltaMode===1?e.deltaY*16:e.deltaY;zoomAt(Math.exp(-dy*(e.ctrlKey?.01:.0018)),e.clientX-b.left,e.clientY-b.top)},{passive:false});
-cv.addEventListener('dblclick',e=>{const b=cv.getBoundingClientRect();zoomAt(e.shiftKey?.4:2.6,e.clientX-b.left,e.clientY-b.top,true)});
+cv.addEventListener('dblclick',e=>{if(lastPT==='touch')return;const b=cv.getBoundingClientRect();zoomAt(e.shiftKey?.4:2.6,e.clientX-b.left,e.clientY-b.top,true)});
 function hover(x,y){if(!M||V.s<44){tip.style.display='none';return}const c=Math.floor((x-V.x)/V.s),r=Math.floor((y-V.y)/V.s);
   if(c<0||r<0||c>=M.cols||r>=M.rows){tip.style.display='none';return}
   tip.textContent=`Tile ${(r*M.cols+c+1).toLocaleString()} · ${tiles[M.assign[r*M.cols+c]].name}`;tip.style.display='block';
@@ -417,7 +432,7 @@ cv.addEventListener('pointerleave',()=>tip.style.display='none');
 new ResizeObserver(size).observe(cv);
 
 const c2=()=>[cv.clientWidth/2,cv.clientHeight/2];
-return {composite,size,req,fit:a=>fit(a),drawMini,hideTip:()=>tip.style.display='none',
+return {composite,size,req,fit:a=>fit(a),drawMini,zoomPt:(f,x,y)=>zoomAt(f,x,y,true),hideTip:()=>tip.style.display='none',
   zoomIn:()=>zoomAt(2,...c2(),true),zoomOut:()=>zoomAt(.5,...c2(),true),tile:()=>{const z=Math.min(cv.clientWidth,cv.clientHeight)*.6;zoomAt(z/V.s,...c2(),true)}};
 })();
 
@@ -490,8 +505,8 @@ function render(){
   const zoom=fitFov/V.fov;let a=S.tint;if(S.fade){const f=Math.max(0,Math.min(1,(zoom-1)/7));a*=1-.8*f}
   R3.mat.uniforms.tint.value=a;R3.mat.uniforms.mode.value={'source-over':0,'soft-light':1,color:2,overlay:3}[S.mode]||0;
   R3.renderer.render(R3.scene,cam);
-  const o=off();$('#hud').textContent=`${zoom.toFixed(zoom<10?1:0)}× · ${o<.3?'Perfect angle ✓':o.toFixed(1)+'° off the perfect angle'} · ${(M.cols*M.rows).toLocaleString()} tiles`;
-  hint.style.opacity=o>3&&!P.size?1:0;
+  const o=off(),nar=cv.clientWidth<560;$('#hud').textContent=nar?`${zoom.toFixed(zoom<10?1:0)}× · ${o<.3?'Aligned ✓':Math.round(o)+'° off'}`:`${zoom.toFixed(zoom<10?1:0)}× · ${o<.3?'Perfect angle ✓':o.toFixed(1)+'° off the perfect angle'} · ${(M.cols*M.rows).toLocaleString()} tiles`;
+  hint.style.opacity=o>3&&!P.size?1:0;{const ht=nar?'Drag to turn · find the portrait':'Drag to turn the photos · find the angle where the portrait appears';if(hint.textContent!==ht)hint.textContent=ht}
 }
 let anim=null;
 function goTo(t,a=true){cancelAnimationFrame(anim);const keys=Object.keys(t);
@@ -518,7 +533,7 @@ cv.addEventListener('pointermove',e=>{if(!P.has(e.pointerId)||!M)return;const b=
 const up=e=>{P.delete(e.pointerId);if(P.size<2)pinch=null;if(!P.size){cv.classList.remove('drag');if(S.snap&&off()<5&&off()>.01)goTo({yaw:0,pitch:0});req()}};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{e.preventDefault();if(!M)return;const b=cv.getBoundingClientRect(),dy=e.deltaMode===1?e.deltaY*16:e.deltaY;zoomAt(Math.exp(-dy*(e.ctrlKey?.01:.0018)),e.clientX-b.left,e.clientY-b.top)},{passive:false});
-cv.addEventListener('dblclick',e=>{if(!M)return;const b=cv.getBoundingClientRect();zoomAt(e.shiftKey?.4:2.6,e.clientX-b.left,e.clientY-b.top,true)});
+cv.addEventListener('dblclick',e=>{if(!M||lastPT==='touch')return;const b=cv.getBoundingClientRect();zoomAt(e.shiftKey?.4:2.6,e.clientX-b.left,e.clientY-b.top,true)});
 const center=()=>[cv.clientWidth/2,cv.clientHeight/2];
 $('#zIn').onclick=()=>{if(!M)return;view==='3d'?zoomAt(2,...center(),true):View2D.zoomIn()};
 $('#zOut').onclick=()=>{if(!M)return;view==='3d'?zoomAt(.5,...center(),true):View2D.zoomOut()};
@@ -529,6 +544,18 @@ $('#zExplore').onclick=()=>goTo({yaw:V.yaw>0?-.9:.9,pitch:.22,fov:fitFov*1.15,lx
 addEventListener('keydown',e=>{if(e.target.closest('input,select,button'))return;const k=e.key;
   if(k==='+'||k==='=')$('#zIn').click();else if(k==='-')$('#zOut').click();else if(k==='0')$('#zFit').click();
   else if((k==='a'||k==='A')&&view==='3d')$('#zAlign').click();else if(k==='v'||k==='V')setView(view==='3d'?'2d':'3d')});
+// ---------- touch: double-tap to zoom, sheet panel ----------
+function dbltap(el,fn){let t0=0,x0=0,y0=0,dn=null;
+  el.addEventListener('pointerdown',e=>{dn=e.pointerType==='touch'&&e.isPrimary?{x:e.clientX,y:e.clientY,t:performance.now()}:null});
+  el.addEventListener('pointerup',e=>{if(!dn||e.pointerType!=='touch')return;const now=performance.now();
+    if(Math.hypot(e.clientX-dn.x,e.clientY-dn.y)>12||now-dn.t>300){dn=null;t0=0;return}
+    if(now-t0<330&&Math.hypot(e.clientX-x0,e.clientY-y0)<40){t0=0;const b=el.getBoundingClientRect();fn(e.clientX-b.left,e.clientY-b.top)}else{t0=now;x0=e.clientX;y0=e.clientY}dn=null})}
+dbltap(cv,(x,y)=>M&&zoomAt(2.6,x,y,true));dbltap($('#view2d'),(x,y)=>M&&View2D.zoomPt(2.6,x,y));
+const rail=$('#rail'),menuBtn=$('#menuBtn');
+function sheet(open){rail.classList.toggle('open',open);menuBtn.textContent=open?'Done':'Controls';menuBtn.setAttribute('aria-expanded',open)}
+$('#stage').addEventListener('pointerdown',e=>{if(rail.classList.contains('open')&&!e.target.closest('#menuBtn')){e.stopPropagation();e.preventDefault();sheet(false)}},true);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&rail.classList.contains('open'))sheet(false)});
+document.addEventListener('gesturestart',e=>e.preventDefault());
 // ---------- switch between 2D and 3D in place ----------
 function setView(v){
   view=v;document.documentElement.dataset.view=v;const b=$('#switchView'),o=v==='3d'?'2D':'3D';
@@ -564,7 +591,7 @@ for(const [id,fn] of [['#dropTarget',f=>setTargetFile(f[0])],['#dropTiles',addTi
   el.addEventListener('drop',e=>{e.preventDefault();el.classList.remove('over');fn(e.dataTransfer.files)})}
 $('#stage').addEventListener('dragover',e=>e.preventDefault());
 $('#stage').addEventListener('drop',e=>{e.preventDefault();const f=[...e.dataTransfer.files].filter(isImg);if(f.length===1)setTargetFile(f[0]);else if(f.length>1)addTileFiles(f)});
-$('#menuBtn').onclick=()=>$('#rail').classList.toggle('open');
+$('#menuBtn').onclick=()=>sheet(!$('#rail').classList.contains('open'));
 
 // ---------- export ----------
 function expHint(){if(!M)return;const tp=Math.floor(8000/M.rows);$('#expHint').textContent=`8K export draws each tile at ${tp} px. Tile detail is ${S.res} px${S.res<tp?' — raise it for the sharpest 8K print':''}. Very large exports may fail on phones; try 4K there.`}
@@ -604,6 +631,7 @@ async function loadConfig(){
   const set=(key,id,v)=>{if(v==null)return;S[key]=v;const el=$(id);if(el.type==='checkbox')el.checked=!!v;else el.value=String(v)};
   set('cols','#sCols',num(c.gridcolumns,40,200,2));
   if([64,96,128,160].includes(Number(c.tiledetail)))set('res','#sRes',Number(c.tiledetail));
+  if([64,96,128,160].includes(Number(c.mobiletiledetail)))S.mres=Number(c.mobiletiledetail);
   const vw={closest:0,balanced:1,maximum:3};set('variety','#sVar',typeof c.variety==='string'?vw[c.variety.toLowerCase()]??null:num(c.variety,0,3,.25));
   set('spacing','#sSpace',num(c.norepeatwithin,0,4,1));
   const t=num(c.portraittintpercent,0,60,1);set('tint','#sTint',t==null?null:t/100);
@@ -631,6 +659,7 @@ async function loadConfig(){
 labels();
 (async()=>{
   await loadConfig();setView(view);
+  {const cap=S.mres||96;if(LOWMEM&&S.res>cap){S.res=cap;$('#sRes').value=String(cap)}}
   status(`Looking for ${DEF_MAIN} and ${DEF_DIR}…`);
   const [st,sv,srv]=await Promise.all([DB.get('target'),DB.get('tiles'),serverDefaults()]);SRV=srv;
   let ok=false;if(st&&st.blob){try{setTarget(await loadImg(st.blob),st.name);$('#tName').textContent=st.name+' · your override';ok=true}catch(e){}}
@@ -638,7 +667,9 @@ labels();
   busy=true;
   if(sv&&sv.length){demoTiles=false;sources=sv.map(x=>({kind:'blob',blob:x.blob,name:x.name}));$('#tileSrc').textContent='Your override tiles · “Clear tiles” returns to the default folder'}
   else{sources=defaultTileSources();$('#tileSrc').textContent=defaultTileLabel()}
-  await processSources(sources);busy=false;await build()})();
+  await processSources(sources);
+  if(!tiles.length&&sources.some(x=>x.kind==='url')){cfgWarn(`manifest.json lists ${sources.length} photos but none could be loaded — check that the file names match exactly, including capitals.`);sources=[...Array(360)].map((_,i)=>({kind:'demo',seed:i}));demoTiles=true;$('#tileSrc').textContent='Demo tiles · the folder photos could not be loaded';await processSources(sources)}
+  busy=false;await build()})();
 }
 </script>
 </body>

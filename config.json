@@ -1,16 +1,17 @@
 {
   "mainPortrait": "main.png",
   "tilesFolder": "shraddha",
-  "showControls": false,
+  "showControls": true,
   "startView": "3d",
 
   "showCredit": true,
   "creditText": "Developed by Zeel",
-  "creditLink": "https://github.com/sz32",
+  "creditLink": "",
   "creditPosition": "top-right",
 
   "gridColumns": 200,
   "tileDetail": 160,
+  "mobileTileDetail": 96,
   "variety": "maximum",
   "noRepeatWithin": 2,
 
