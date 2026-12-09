@@ -1,7 +1,7 @@
 {
   "mainPortrait": "main.png",
   "tilesFolder": "shraddha",
-  "showControls": true,
+  "showControls": false,
   "startView": "3d",
 
   "showCredit": true,
